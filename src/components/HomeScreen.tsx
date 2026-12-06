@@ -20,7 +20,7 @@ export function HomeScreen() {
         <PointsMap points={points} onSelect={(id) => router.push(`/points/${id}`)} />
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 pt-4 pb-24">
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 pt-4 pb-36">
         <div className="flex items-baseline justify-between gap-2">
           <h1 className="text-xl font-semibold">Мои точки</h1>
           {points.length > 0 && (
@@ -47,7 +47,7 @@ export function HomeScreen() {
         ))}
       </div>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 mx-auto max-w-lg px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 mx-auto max-w-lg px-4 pb-(--bottom-inset)">
         <Link href="/points/new" className="pointer-events-auto block rounded-xl bg-accent px-4 py-3 text-center font-medium text-accent-text shadow-lg">
           + Добавить точку
         </Link>

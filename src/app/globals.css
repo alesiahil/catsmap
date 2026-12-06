@@ -37,3 +37,9 @@
 body {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Нижний отступ для кнопок внизу экрана: безопасная зона телефона + место под плашку
+   «Powered by Netlify», которую хостинг на бесплатном тарифе добавляет в правый нижний угол. */
+:root {
+  --bottom-inset: calc(max(1rem, env(safe-area-inset-bottom)) + 2.75rem);
+}

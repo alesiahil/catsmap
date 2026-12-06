@@ -37,7 +37,7 @@ export function Screen({ title, back = true, children, footer }: { title: ReactN
         <h1 className="text-xl font-semibold">{title}</h1>
       </header>
       <main className="flex flex-1 flex-col gap-4 px-4 pb-6">{children}</main>
-      {footer && <div className="sticky bottom-0 bg-bg px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
+      {footer && <div className="sticky bottom-0 bg-bg px-4 pt-2 pb-(--bottom-inset)">{footer}</div>}
     </div>
   );
 }
