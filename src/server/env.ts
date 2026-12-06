@@ -4,6 +4,8 @@ import { z } from "zod";
 const schema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().min(1),
   TELEGRAM_BOT_USERNAME: z.string().min(1),
+  // Вход на сайте (OpenID Connect): @BotFather → бот → Login Widget → Client Secret. Без него работает только Mini App
+  TELEGRAM_LOGIN_CLIENT_SECRET: z.string().optional(),
   SUPABASE_URL: z.url(),
   SUPABASE_SECRET_KEY: z.string().min(1),
   SESSION_SECRET: z.string().min(32),

@@ -41,12 +41,14 @@
 Тот же сайт открывается в обычном браузере и устанавливается на экран «Домой» (`app/manifest.ts`, иконки `/pwa-icon/*`, `public/sw.js`).
 
 1. Без `initData` и без сохранённой сессии клиент показывает экран входа.
-2. «Войти через Telegram» ведёт на `GET /api/auth/telegram/login`, который перенаправляет на `oauth.telegram.org` (с `request_access=write`, чтобы бот мог присылать уведомления).
-3. Telegram возвращает на ту же страницу с `#tgAuthResult=<base64 JSON>`. Клиент отправляет эти данные на `POST /api/auth/telegram` как `loginData`.
-4. Сервер проверяет подпись ([Login Widget](https://core.telegram.org/widgets/login#checking-authorization): ключ — SHA-256 токена бота) и свежесть, затем делает тот же upsert по `telegram_id`. Аккаунт общий с Mini App.
-5. Сессия живёт 30 дней и хранится в `localStorage`. При 401 клиент стирает её и снова показывает вход.
+2. «Войти через Telegram» ведёт на `GET /api/auth/telegram/login`: сервер создаёт `state` и PKCE `code_verifier`, кладёт их в httpOnly-cookie на 10 минут и перенаправляет на `oauth.telegram.org/auth` ([OpenID Connect](https://core.telegram.org/bots/telegram-login), scope `openid profile telegram:bot_access` — чтобы бот мог присылать уведомления).
+3. Telegram возвращает на `GET /api/auth/telegram/callback?code&state`. Сервер сверяет `state`, обменивает код на `id_token` (`oauth.telegram.org/token`, Basic auth: id бота + Client Secret), проверяет подпись по JWKS, `iss` и `aud`.
+4. Пользователь находится по Telegram id (claim `id`) — тот же upsert, что и в Mini App, аккаунт общий.
+5. Сервер перенаправляет обратно на исходную страницу с `#session=<токен>` (фрагмент не уходит на сервер и в логи). Клиент получает профиль из `GET /api/auth/me`. Сессия живёт 30 дней в `localStorage`; при 401 клиент стирает её и снова показывает вход.
 
-Домен должен быть привязан к боту: @BotFather → `/setdomain`. На iPhone у установленного приложения своё хранилище, поэтому после установки нужно войти ещё раз.
+Настройка: @BotFather → бот → Login Widget → Allowed URLs (адрес сайта и `/api/auth/telegram/callback`), Client Secret → `TELEGRAM_LOGIN_CLIENT_SECRET`. На iPhone у установленного приложения своё хранилище, поэтому после установки нужно войти ещё раз.
+
+Старый вход через Login Widget (`#tgAuthResult`) Telegram отправил в архив; осенью 2026 он перестал надёжно возвращать на сайт.
 
 Service worker ничего не кеширует, кроме страницы «нет сети»: статус точек должен быть свежим. Внутри Telegram и в режиме разработки он не регистрируется.
 

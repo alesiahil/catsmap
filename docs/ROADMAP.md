@@ -8,7 +8,7 @@
 - [x] Демо-данные: 3 точки, 7 котов, история визитов
 - [x] Деплой на Netlify: [catsmap.netlify.app](https://catsmap.netlify.app), ключи настроены (`/api/health` — ок)
 - [x] PWA: установка на экран «Домой», вход через Telegram вне Mini App
-- [ ] @BotFather: Configure Mini App и Menu Button → `https://catsmap.netlify.app`; `/setdomain` → `catsmap.netlify.app`
+- [ ] @BotFather: Configure Mini App и Menu Button → `https://catsmap.netlify.app`; Login Widget → Allowed URLs + Client Secret в Netlify
 - [ ] Проверить вход и работу внутри Telegram и как PWA на iPhone и Android
 
 ## Фаза 1. Ядро: «идти сегодня или нет» ✅

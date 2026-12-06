@@ -40,23 +40,27 @@ export function startTelegramLogin() {
   window.location.href = `/api/auth/telegram/login?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
+const LOGIN_ERRORS: Record<string, string> = {
+  cancelled: "Вход отменён в Telegram.",
+  expired: "Вход занял слишком долго или открыт в другом браузере. Попробуйте ещё раз.",
+  not_configured: "Вход на сайте пока не настроен. Откройте приложение через бота в Telegram.",
+};
+
 /**
- * Данные входа, если Telegram только что вернул пользователя (#tgAuthResult=<base64 JSON>).
- * Убирает их из адресной строки. undefined — возврата не было, null — вход отменён или данные битые.
+ * Результат возврата со входа через Telegram: сервер кладёт #session=<токен> или #loginError=<код>.
+ * Убирает его из адресной строки. undefined — возврата не было.
  */
-export function takeLoginResult(): Record<string, string | number> | null | undefined {
-  const match = window.location.hash.match(/tgAuthResult=([^&]*)/);
-  if (!match) return undefined;
+export function takeLoginRedirect(): { token: string } | { error: string } | undefined {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const token = params.get("session");
+  const error = params.get("loginError");
+  if (!token && !error) return undefined;
   history.replaceState(null, "", window.location.pathname + window.location.search);
-  try {
-    const data = JSON.parse(decodeBase64(decodeURIComponent(match[1])));
-    return data && typeof data === "object" && data.hash ? data : null;
-  } catch {
-    return null;
-  }
+  if (token) return { token };
+  return { error: LOGIN_ERRORS[error!] ?? "Не удалось войти через Telegram. Попробуйте ещё раз." };
 }
 
-/** base64 / base64url → строка UTF-8 (имена бывают на кириллице). */
+/** base64 / base64url → строка UTF-8. */
 function decodeBase64(value: string) {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));

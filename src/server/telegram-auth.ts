@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type TelegramUser = {
   id: number;
@@ -37,32 +37,6 @@ export function verifyInitData(initData: string, botToken: string): { user: Tele
   const userJson = params.get("user");
   if (!userJson) return null;
   return { user: JSON.parse(userJson) as TelegramUser, startParam: params.get("start_param") ?? undefined };
-}
-
-/**
- * Проверка данных «Входа через Telegram» (вне Mini App).
- * https://core.telegram.org/widgets/login#checking-authorization
- */
-export function verifyLoginData(data: Record<string, string>, botToken: string): TelegramUser | null {
-  const { hash, ...fields } = data;
-  if (!hash) return null;
-
-  const dataCheckString = Object.keys(fields)
-    .sort()
-    .map((key) => `${key}=${fields[key]}`)
-    .join("\n");
-
-  const secret = createHash("sha256").update(botToken).digest();
-  const expected = createHmac("sha256", secret).update(dataCheckString).digest();
-  const actual = Buffer.from(hash, "hex");
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
-
-  const authDate = Number(fields.auth_date);
-  if (!authDate || Date.now() / 1000 - authDate > MAX_AGE_SECONDS) return null;
-
-  const id = Number(fields.id);
-  if (!id || !fields.first_name) return null;
-  return { id, first_name: fields.first_name, last_name: fields.last_name, username: fields.username, photo_url: fields.photo_url };
 }
 
 /** Числовой id бота — первая часть токена. */

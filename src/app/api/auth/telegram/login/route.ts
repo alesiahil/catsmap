@@ -1,25 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { env } from "@/server/env";
-import { botId } from "@/server/telegram-auth";
+import { CALLBACK_PATH, createLoginRequest, FLOW_COOKIE, loginConfigured } from "@/server/telegram-oidc";
 
-/**
- * Начало «Входа через Telegram» вне Mini App: переход на oauth.telegram.org.
- * После подтверждения Telegram вернёт на returnTo с #tgAuthResult=<данные>.
- * Домен приложения должен быть привязан к боту: @BotFather → /setdomain.
- */
+/** Начало «Входа через Telegram» на сайте: переход на oauth.telegram.org, возврат — на CALLBACK_PATH. */
 export function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
-  const requested = request.nextUrl.searchParams.get("returnTo") ?? "/";
+  const requested = new URL(request.nextUrl.searchParams.get("returnTo") ?? "/", origin);
   // Возвращаем только на свой сайт
-  const returnTo = new URL(requested, origin);
-  if (returnTo.origin !== origin) returnTo.href = origin;
+  const returnTo = requested.origin === origin ? requested.pathname + requested.search : "/";
 
-  const url = new URL("https://oauth.telegram.org/auth");
-  url.searchParams.set("bot_id", botId(env().TELEGRAM_BOT_TOKEN));
-  url.searchParams.set("origin", origin);
-  url.searchParams.set("return_to", returnTo.href);
-  // Разрешение боту писать пользователю — для уведомлений
-  url.searchParams.set("request_access", "write");
+  if (!loginConfigured()) return NextResponse.redirect(new URL(`${returnTo}#loginError=not_configured`, origin));
+
+  const { url, flow } = createLoginRequest(origin, returnTo);
   // NextResponse, а не Response.redirect: у последнего заголовки неизменяемые, и хостинг не может дописать свои
-  return NextResponse.redirect(url, 302);
+  const response = NextResponse.redirect(url, 302);
+  response.cookies.set(FLOW_COOKIE, JSON.stringify(flow), {
+    httpOnly: true,
+    secure: origin.startsWith("https://"),
+    sameSite: "lax",
+    path: CALLBACK_PATH,
+    maxAge: 10 * 60,
+  });
+  return response;
 }

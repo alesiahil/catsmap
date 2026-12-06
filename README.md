@@ -32,10 +32,14 @@ npm run dev                  # http://localhost:3000, вне Telegram работ
 
 Чтобы открыть приложение внутри Telegram, нужен HTTPS-адрес: деплой на Netlify или туннель (`cloudflared tunnel --url http://localhost:3000`). Этот адрес указывается в @BotFather → Bot Settings → Configure Mini App.
 
-Чтобы работал вход в браузере и в установленном приложении (PWA), домен нужно привязать к боту: @BotFather → `/setdomain` → выбрать бота → указать домен (`catsmap.netlify.app`). На `localhost` «Вход через Telegram» не работает — там используется тестовый пользователь.
+Вход в браузере и в установленном приложении (PWA) — по OpenID Connect. В мини-приложении @BotFather → бот → **Login Widget**:
+- в **Allowed URLs** добавить `https://catsmap.netlify.app` и `https://catsmap.netlify.app/api/auth/telegram/callback`;
+- **Client Secret** записать в переменную `TELEGRAM_LOGIN_CLIENT_SECRET` (в Netlify — с галочкой Secret).
+
+На `localhost` «Вход через Telegram» не работает — там используется тестовый пользователь.
 
 ## Деплой (Netlify)
 
-Сайт собирается из `main` автоматически. Ключи из `.env.example` задаются в Netlify → Project configuration → Environment variables. Галочку Secret ставить только настоящим секретам: `TELEGRAM_BOT_TOKEN`, `SUPABASE_SECRET_KEY`, `SESSION_SECRET`. Иначе проверка секретов Netlify остановит сборку, найдя публичное значение в документации.
+Сайт собирается из `main` автоматически. Ключи из `.env.example` задаются в Netlify → Project configuration → Environment variables. Галочку Secret ставить только настоящим секретам: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_LOGIN_CLIENT_SECRET`, `SUPABASE_SECRET_KEY`, `SESSION_SECRET`. Иначе проверка секретов Netlify остановит сборку, найдя публичное значение в документации.
 
 Проверка после деплоя: `https://catsmap.netlify.app/api/health` — какие ключи не заданы или заданы неверно (без значений).

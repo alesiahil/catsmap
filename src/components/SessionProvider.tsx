@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { telegram } from "@/lib/telegram";
-import { clearSession, loadSession, saveSession, takeLoginResult } from "@/lib/web-login";
+import { clearSession, loadSession, saveSession, takeLoginRedirect } from "@/lib/web-login";
 import type { SessionUser } from "@/lib/types";
 import { LoginScreen } from "./LoginScreen";
 
@@ -70,7 +70,7 @@ type State =
   | { kind: "login"; message?: string }
   | { kind: "error"; message: string };
 
-async function authenticate(body: { initData?: string; loginData?: Record<string, string | number> }) {
+async function authenticate(body: { initData?: string }) {
   const response = await fetch("/api/auth/telegram", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -109,15 +109,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const loginData = takeLoginResult();
-      if (loginData === null) {
-        setState({ kind: "login", message: "Вход не завершён. Попробуйте ещё раз." });
+      // Возврат со входа через Telegram (OpenID Connect): сервер передал токен во фрагменте адреса
+      const redirect = takeLoginRedirect();
+      if (redirect && "error" in redirect) {
+        setState({ kind: "login", message: redirect.error });
         return;
       }
-      if (loginData) {
-        const body = await authenticate({ loginData });
-        saveSession({ token: body.token, user: body.user });
-        setState({ kind: "ready", token: body.token, user: body.user });
+      if (redirect) {
+        const response = await fetch("/api/auth/me", { headers: { authorization: `Bearer ${redirect.token}` } });
+        if (!response.ok) throw new ApiError(response.status, "Не удалось войти через Telegram. Попробуйте ещё раз.");
+        const user = (await response.json()) as SessionUser;
+        saveSession({ token: redirect.token, user });
+        setState({ kind: "ready", token: redirect.token, user });
         return;
       }
 
