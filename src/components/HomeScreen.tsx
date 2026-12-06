@@ -21,7 +21,14 @@ export function HomeScreen() {
       </div>
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 pt-4 pb-24">
-        <h1 className="text-xl font-semibold">Мои точки</h1>
+        <div className="flex items-baseline justify-between gap-2">
+          <h1 className="text-xl font-semibold">Мои точки</h1>
+          {points.length > 0 && (
+            <Link href="/invite" className="text-sm text-link">
+              👋 Пригласить
+            </Link>
+          )}
+        </div>
         {!data && <LoadingOrError error={error} />}
         {data && points.length === 0 && (
           <p className="text-hint">Пока нет точек. Добавьте место, где вы кормите котиков, или попросите приглашение у тех, кто уже кормит.</p>

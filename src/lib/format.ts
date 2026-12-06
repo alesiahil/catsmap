@@ -20,6 +20,11 @@ export function pluralCats(n: number) {
   return `${n} ${plural(n, "кот", "кота", "котов")}`;
 }
 
+/** Винительный падеж: «в 1 точку», «в 3 точки», «в 5 точек». */
+export function pluralPointsAcc(n: number) {
+  return `${n} ${plural(n, "точку", "точки", "точек")}`;
+}
+
 export function pluralPeople(n: number) {
   return `${n} ${plural(n, "человек", "человека", "человек")}`;
 }

@@ -7,10 +7,11 @@ import { catTitle, formatDateTime, pluralCats, pluralPeople, SIGHTING_EMOJI, tim
 import { haptic, shareLink } from "@/lib/telegram";
 import type { FoodState, PointDetail, VisitEntry } from "@/lib/types";
 import { useApiData } from "@/lib/use-api-data";
+import { ScheduleTab } from "./ScheduleTab";
 import { useSession } from "./SessionProvider";
 import { Button, CatAvatar, LoadingOrError, Screen, StatusLine } from "./ui";
 
-type Tab = "cats" | "history" | "members";
+type Tab = "cats" | "history" | "schedule" | "members";
 
 export function PointScreen() {
   const { id } = useParams<{ id: string }>();
@@ -47,7 +48,8 @@ export function PointScreen() {
           [
             ["cats", `Коты (${cats.length})`],
             ["history", "История"],
-            ["members", `Участники (${members.length})`],
+            ["schedule", "График"],
+            ["members", `Люди (${members.length})`],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -92,6 +94,8 @@ export function PointScreen() {
           ))}
         </div>
       )}
+
+      {tab === "schedule" && <ScheduleTab pointId={id} />}
 
       {tab === "members" && <Members data={data} />}
     </Screen>

@@ -41,7 +41,16 @@ export const createCatSchema = z.object({
   photoPath: z.string().max(200).nullable().optional().default(null),
 });
 
+export const createInviteSchema = z.object({ pointIds: z.array(z.uuid()).min(1, "Выберите хотя бы одну точку").max(50) });
+
+export const planSchema = z.object({
+  date: z.iso.date(),
+  timeOfDay: z.enum(["morning", "day", "evening"]),
+});
+
 export type CreatePointInput = z.input<typeof createPointSchema>;
 export type CreateVisitInput = z.input<typeof createVisitSchema>;
 export type UpdateVisitInput = z.input<typeof updateVisitSchema>;
 export type CreateCatInput = z.input<typeof createCatSchema>;
+export type CreateInviteInput = z.input<typeof createInviteSchema>;
+export type PlanInput = z.input<typeof planSchema>;

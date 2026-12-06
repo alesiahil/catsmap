@@ -67,4 +67,21 @@ export type CatDetail = {
 
 export type NearbyPoint = { id: string; name: string; distanceM: number; isMember: boolean };
 
-export type InvitePreview = { pointId: string; pointName: string; membersCount: number; alreadyMember: boolean };
+/** Приглашение в одну или несколько точек. */
+export type InvitePreview = {
+  points: { id: string; name: string; membersCount: number; alreadyMember: boolean }[];
+};
+
+export type TimeOfDay = "morning" | "day" | "evening";
+
+/** Запись в графике: кто собирается прийти на точку в этот день и время суток. */
+export type PlanEntry = {
+  id: string;
+  date: string; // YYYY-MM-DD по Минску
+  timeOfDay: TimeOfDay;
+  userName: string;
+  isMine: boolean;
+  done: boolean; // визит в этот день уже отмечен
+};
+
+export type Schedule = { days: string[]; entries: PlanEntry[] };
