@@ -16,7 +16,10 @@ export function NewCatScreen() {
   const { api } = useSession();
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [color, setColor] = useState("");
+  // Окрас = плашка (основной цвет) + уточнение текстом: «серый, белая грудка»
+  const [baseColor, setBaseColor] = useState("");
+  const [colorDetail, setColorDetail] = useState("");
+  const color = [baseColor, colorDetail.trim()].filter(Boolean).join(", ");
   const [features, setFeatures] = useState("");
   const [sex, setSex] = useState<CatSex>("unknown");
   const [likelyOwned, setLikelyOwned] = useState(false);
@@ -26,7 +29,7 @@ export function NewCatScreen() {
 
   async function save() {
     // Кнопка не блокируется молча: объясняем, чего не хватает
-    if (!color.trim()) {
+    if (!color) {
       haptic("error");
       setError("Выберите или опишите окрас — по нему кота узнают другие кормящие.");
       return;
@@ -68,9 +71,10 @@ export function NewCatScreen() {
           {COLORS.map((c) => (
             <Chip
               key={c}
-              selected={color === c}
+              selected={baseColor === c}
               onClick={() => {
-                setColor(c);
+                // Повторный тап снимает выбор
+                setBaseColor(baseColor === c ? "" : c);
                 setError(null);
               }}
             >
@@ -79,15 +83,17 @@ export function NewCatScreen() {
           ))}
         </div>
         <input
-          value={color}
+          value={colorDetail}
           onChange={(e) => {
-            setColor(e.target.value);
+            setColorDetail(e.target.value);
             setError(null);
           }}
-          maxLength={100}
-          placeholder="Или опишите: «серый, белая грудка»"
+          // Вместе с самой длинной плашкой укладывается в лимит окраса (100 символов)
+          maxLength={80}
+          placeholder={baseColor ? "Уточнение: «белая грудка», «тёмные полоски»" : "Или опишите своими словами"}
           className="rounded-xl bg-section px-4 py-3 outline-none"
         />
+        {baseColor && colorDetail.trim() && <p className="text-sm text-hint">Сохранится как: «{color}»</p>}
       </Section>
 
       <Section title="Кличка (необязательно)">
