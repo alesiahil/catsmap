@@ -14,7 +14,12 @@ const schema = z.object({
 let cached: z.infer<typeof schema> | undefined;
 
 export function env() {
-  cached ??= schema.parse(process.env);
+  if (!cached) {
+    const result = schema.safeParse(process.env);
+    // Обычная ошибка (→ 500), а не ZodError (→ 400 с подробностями): названия ключей наружу не отдаём
+    if (!result.success) throw new Error(`Не заданы переменные окружения: ${result.error.issues.map((i) => i.path.join(".")).join(", ")}`);
+    cached = result.data;
+  }
   return cached;
 }
 
