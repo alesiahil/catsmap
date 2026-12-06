@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/server/env";
 import { botId } from "@/server/telegram-auth";
 
@@ -20,5 +20,6 @@ export function GET(request: NextRequest) {
   url.searchParams.set("return_to", returnTo.href);
   // Разрешение боту писать пользователю — для уведомлений
   url.searchParams.set("request_access", "write");
-  return Response.redirect(url, 302);
+  // NextResponse, а не Response.redirect: у последнего заголовки неизменяемые, и хостинг не может дописать свои
+  return NextResponse.redirect(url, 302);
 }
