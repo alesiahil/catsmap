@@ -1,0 +1,5 @@
+# Настройки сборки на Netlify (остальное Netlify определяет сам по Next.js)
+
+[build.environment]
+  # Адрес бота публичный и упоминается в документации — не считать его утечкой секрета
+  SECRETS_SCAN_OMIT_KEYS = "TELEGRAM_BOT_USERNAME"
