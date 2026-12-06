@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CatsMap — нет сети</title>
+    <style>
+      body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; box-sizing: border-box; text-align: center; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #ffffff; color: #6b7280; }
+      @media (prefers-color-scheme: dark) { body { background: #17212b; color: #8b9aa7; } }
+      .emoji { font-size: 48px; }
+      button { margin-top: 8px; border: 0; border-radius: 12px; padding: 12px 24px; font-size: 16px; background: #2481cc; color: #ffffff; }
+    </style>
+  </head>
+  <body>
+    <div class="emoji">📡</div>
+    <p>Нет подключения к интернету.<br />Отметки визитов увидите, когда сеть появится.</p>
+    <button onclick="location.reload()">Обновить</button>
+  </body>
+</html>

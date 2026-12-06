@@ -42,12 +42,21 @@ export function haptic(type: "success" | "error" | "tap") {
   else h.notificationOccurred(type);
 }
 
-/** Поделиться ссылкой через выбор чата Telegram; вне Telegram — копирование в буфер. */
+/** Поделиться ссылкой: в Telegram — выбор чата, вне Telegram — системное меню «Поделиться» или копирование. */
 export async function shareLink(url: string, text: string): Promise<"shared" | "copied"> {
   const tg = telegram();
   if (tg) {
     tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
     return "shared";
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share({ url, text });
+      return "shared";
+    } catch (error) {
+      // Пользователь закрыл меню — это не ошибка
+      if (error instanceof DOMException && error.name === "AbortError") return "shared";
+    }
   }
   await navigator.clipboard.writeText(url);
   return "copied";

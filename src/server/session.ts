@@ -5,12 +5,12 @@ import { HttpError } from "./http";
 
 const secret = () => new TextEncoder().encode(env().SESSION_SECRET);
 
-export async function createSessionToken(userId: string) {
+export async function createSessionToken(userId: string, expiresIn: "12h" | "30d" = "12h") {
   return new SignJWT({})
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(userId)
     .setIssuedAt()
-    .setExpirationTime("12h")
+    .setExpirationTime(expiresIn)
     .sign(secret());
 }
 

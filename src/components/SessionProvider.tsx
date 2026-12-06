@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { telegram } from "@/lib/telegram";
+import { clearSession, loadSession, saveSession, takeLoginResult } from "@/lib/web-login";
 import type { SessionUser } from "@/lib/types";
+import { LoginScreen } from "./LoginScreen";
 
 export class ApiError extends Error {
   constructor(
@@ -32,13 +34,14 @@ export function useSession(): Session {
   return session;
 }
 
-function makeApi(token: string): Api {
+function makeApi(token: string, onUnauthorized: () => void): Api {
   async function request<T>(path: string, init: RequestInit): Promise<T> {
     const response = await fetch(path, {
       ...init,
       headers: { ...init.headers, authorization: `Bearer ${token}` },
     });
     const body = await response.json().catch(() => ({}));
+    if (response.status === 401) onUnauthorized();
     if (!response.ok) throw new ApiError(response.status, body.error ?? "Что-то пошло не так");
     return body as T;
   }
@@ -63,34 +66,84 @@ function makeApi(token: string): Api {
 type State =
   | { kind: "loading" }
   | { kind: "ready"; token: string; user: SessionUser }
+  // Вне Telegram и без сохранённой сессии — нужен «Вход через Telegram»
+  | { kind: "login"; message?: string }
   | { kind: "error"; message: string };
 
-/** Вход через Telegram initData. Всегда рендерит children; экраны ждут входа в SessionGate. */
+async function authenticate(body: { initData?: string; loginData?: Record<string, string | number> }) {
+  const response = await fetch("/api/auth/telegram", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const json = await response.json();
+  if (!response.ok) throw new ApiError(response.status, json.error ?? "Не удалось войти");
+  return json as { token: string; user: SessionUser; startParam?: string };
+}
+
+/**
+ * Вход. В Telegram — по initData при каждом открытии.
+ * В браузере / установленном приложении — «Вход через Telegram», сессия хранится на устройстве.
+ * Всегда рендерит children; экраны ждут входа в SessionGate.
+ */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const signIn = useCallback(async () => {
     const tg = telegram();
-    tg?.ready();
-    tg?.expand();
-    try {
-      const response = await fetch("/api/auth/telegram", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ initData: tg?.initData }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Не удалось войти");
-      setState({ kind: "ready", token: body.token, user: body.user });
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      try {
+        const body = await authenticate({ initData: tg.initData });
+        setState({ kind: "ready", token: body.token, user: body.user });
 
-      // Ссылка-приглашение: t.me/<bot>?startapp=join_<token>
-      const startParam: string | undefined = body.startParam;
-      if (startParam?.startsWith("join_")) router.replace(`/join/${startParam.slice("join_".length)}`);
+        // Ссылка-приглашение: t.me/<bot>?startapp=join_<token>
+        const startParam = body.startParam;
+        if (startParam?.startsWith("join_")) router.replace(`/join/${startParam.slice("join_".length)}`);
+      } catch (error) {
+        setState({ kind: "error", message: error instanceof Error ? error.message : "Не удалось войти" });
+      }
+      return;
+    }
+
+    try {
+      const loginData = takeLoginResult();
+      if (loginData === null) {
+        setState({ kind: "login", message: "Вход не завершён. Попробуйте ещё раз." });
+        return;
+      }
+      if (loginData) {
+        const body = await authenticate({ loginData });
+        saveSession({ token: body.token, user: body.user });
+        setState({ kind: "ready", token: body.token, user: body.user });
+        return;
+      }
+
+      const stored = loadSession();
+      if (stored) {
+        setState({ kind: "ready", ...stored });
+        return;
+      }
+
+      // Локальная разработка: сервер подставит тестового пользователя (DEV_FAKE_TELEGRAM_USER)
+      const body = await authenticate({});
+      setState({ kind: "ready", token: body.token, user: body.user });
     } catch (error) {
-      setState({ kind: "error", message: error instanceof Error ? error.message : "Не удалось войти" });
+      if (error instanceof ApiError && error.status === 401) setState({ kind: "login", message: error.message });
+      else setState({ kind: "error", message: error instanceof Error ? error.message : "Не удалось войти" });
     }
   }, [router]);
+
+  const onUnauthorized = useCallback(() => {
+    if (telegram()) {
+      void signIn();
+    } else {
+      clearSession();
+      setState({ kind: "login", message: "Сессия истекла — войдите снова." });
+    }
+  }, [signIn]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- вход запускается один раз при открытии
@@ -98,8 +151,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [signIn]);
 
   const session = useMemo(
-    () => (state.kind === "ready" ? { user: state.user, api: makeApi(state.token) } : null),
-    [state],
+    () => (state.kind === "ready" ? { user: state.user, api: makeApi(state.token, onUnauthorized) } : null),
+    [state, onUnauthorized],
   );
 
   return (
@@ -109,10 +162,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Показывает экран только после входа; до этого — загрузка или ошибка входа. */
+/** Показывает экран только после входа; до этого — загрузка, экран входа или ошибка. */
 export function SessionGate({ children }: { children: ReactNode }) {
   const state = useContext(StateContext);
   if (state.kind === "loading") return <FullScreenMessage emoji="🐾" text="Загружаем…" />;
+  if (state.kind === "login") return <LoginScreen message={state.message} />;
   if (state.kind === "error") return <FullScreenMessage emoji="😿" text={state.message} />;
   return children;
 }

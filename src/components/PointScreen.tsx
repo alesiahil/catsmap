@@ -127,7 +127,7 @@ function Members({ data }: { data: PointDetail }) {
   async function invite() {
     try {
       const { url } = await api.post<{ url: string }>(`/api/points/${data.point.id}/invites`);
-      const result = await shareLink(url, `Присоединяйтесь к точке «${data.point.name}» в CatMap — будем видеть, кто и когда кормил котиков`);
+      const result = await shareLink(url, `Присоединяйтесь к точке «${data.point.name}» в CatsMap — будем видеть, кто и когда кормил котиков`);
       haptic("success");
       setStatus(result === "copied" ? "Ссылка скопирована — отправьте её тому, кто тоже кормит. Действует 14 дней." : null);
     } catch (e) {

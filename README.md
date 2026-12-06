@@ -1,8 +1,8 @@
-# 🐈 CatMap
+# 🐈 CatsMap
 
-Telegram Mini App для людей, которые кормят дворовых котов. Помогает понять, **кормили ли уже сегодня котов на точке**, отмечать визиты и котов, договариваться о графике с другими кормящими.
+Telegram Mini App и веб-приложение (PWA) для людей, которые кормят дворовых котов. Помогает понять, **кормили ли уже сегодня котов на точке**, отмечать визиты и котов, договариваться о графике с другими кормящими.
 
-Бот: [@BotCatMap_bot](https://t.me/BotCatMap_bot) · Пилот: Минск и Минский район.
+Бот: [@BotCatMap_bot](https://t.me/BotCatMap_bot) · Сайт: [catsmap.netlify.app](https://catsmap.netlify.app) · Пилот: Минск и Минский район.
 
 > Статус: в разработке, фаза 0–1. См. [дорожную карту](docs/ROADMAP.md).
 
@@ -15,7 +15,7 @@ Telegram Mini App для людей, которые кормят дворовы�
 
 ## Стек
 
-Next.js (App Router) · TypeScript · Tailwind CSS · Telegram Mini Apps SDK · MapLibre GL + OpenFreeMap · Supabase (Postgres + PostGIS + Storage) · Vercel
+Next.js (App Router) · TypeScript · Tailwind CSS · Telegram Mini Apps SDK · MapLibre GL + OpenFreeMap · Supabase (Postgres + PostGIS + Storage) · Netlify
 
 ## Локальный запуск
 
@@ -30,4 +30,6 @@ npm run seed:demo            # демо-данные (можно перезап�
 npm run dev                  # http://localhost:3000, вне Telegram работает тестовый пользователь
 ```
 
-Чтобы открыть приложение внутри Telegram, нужен HTTPS-адрес: деплой на Vercel или туннель (`cloudflared tunnel --url http://localhost:3000`). Этот адрес указывается в @BotFather → Bot Settings → Configure Mini App.
+Чтобы открыть приложение внутри Telegram, нужен HTTPS-адрес: деплой на Netlify или туннель (`cloudflared tunnel --url http://localhost:3000`). Этот адрес указывается в @BotFather → Bot Settings → Configure Mini App.
+
+Чтобы работал вход в браузере и в установленном приложении (PWA), домен нужно привязать к боту: @BotFather → `/setdomain` → выбрать бота → указать домен (`catsmap.netlify.app`). На `localhost` «Вход через Telegram» не работает — там используется тестовый пользователь.

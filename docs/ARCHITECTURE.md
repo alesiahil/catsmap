@@ -5,7 +5,7 @@
 ```
  Telegram-клиент
  ┌───────────────────────┐        ┌──────────────────────────────┐
- │  Бот @BotCatMap_bot   │◄──────►│  Next.js (Vercel)            │
+ │  Бот @BotCatMap_bot   │◄──────►│  Next.js (Netlify)           │
  │  Mini App (WebView)   │  HTTPS │  • UI: App Router, Tailwind  │
  └───────────────────────┘        │  • Route handlers /api/*     │
                                   │  • Webhook бота /api/bot     │
@@ -22,7 +22,7 @@
 | Слой | Технология | Почему |
 |---|---|---|
 | Клиент | Telegram Mini App (`@telegram-apps/sdk-react`) | Вход без паролей, уведомления через бота, аудитория уже в Telegram |
-| UI | Next.js (App Router) + TypeScript + Tailwind | Один репозиторий для фронта и API, бесплатный деплой на Vercel |
+| UI | Next.js (App Router) + TypeScript + Tailwind | Один репозиторий для фронта и API, бесплатный деплой на Netlify |
 | Карта | MapLibre GL + тайлы OpenFreeMap | Векторные тайлы OSM, без ключей и лимитов для пилота |
 | БД | Supabase Postgres + PostGIS | Гео-запросы («точки в радиусе 50 м»), бесплатный тариф |
 | Файлы | Supabase Storage (приватный bucket) | Фото отдаются по подписанным ссылкам, только участникам |
@@ -35,6 +35,20 @@
 2. Клиент отправляет `initData` на `POST /api/auth/telegram`.
 3. Сервер проверяет HMAC-подпись токеном бота и свежесть `auth_date`, затем делает upsert пользователя в `users`.
 4. Сервер выдаёт короткоживущий JWT сессии. Клиент хранит его в памяти и передаёт в `Authorization: Bearer`. Cookie не используем: в WebView Telegram Web они ведут себя как сторонние.
+
+### Вне Telegram (браузер и PWA)
+
+Тот же сайт открывается в обычном браузере и устанавливается на экран «Домой» (`app/manifest.ts`, иконки `/pwa-icon/*`, `public/sw.js`).
+
+1. Без `initData` и без сохранённой сессии клиент показывает экран входа.
+2. «Войти через Telegram» ведёт на `GET /api/auth/telegram/login`, который перенаправляет на `oauth.telegram.org` (с `request_access=write`, чтобы бот мог присылать уведомления).
+3. Telegram возвращает на ту же страницу с `#tgAuthResult=<base64 JSON>`. Клиент отправляет эти данные на `POST /api/auth/telegram` как `loginData`.
+4. Сервер проверяет подпись ([Login Widget](https://core.telegram.org/widgets/login#checking-authorization): ключ — SHA-256 токена бота) и свежесть, затем делает тот же upsert по `telegram_id`. Аккаунт общий с Mini App.
+5. Сессия живёт 30 дней и хранится в `localStorage`. При 401 клиент стирает её и снова показывает вход.
+
+Домен должен быть привязан к боту: @BotFather → `/setdomain`. На iPhone у установленного приложения своё хранилище, поэтому после установки нужно войти ещё раз.
+
+Service worker ничего не кеширует, кроме страницы «нет сети»: статус точек должен быть свежим. Внутри Telegram и в режиме разработки он не регистрируется.
 
 **Режим разработки:** вне Telegram (`npm run dev` в обычном браузере) при `DEV_FAKE_TELEGRAM_USER=1` подставляется тестовый пользователь. В production этот режим выключен.
 
@@ -69,7 +83,7 @@
 
 - Бот отправляет сообщения через Bot API (`sendMessage`) с inline-кнопкой «Открыть точку», которая ведёт в Mini App по deep link.
 - **Новая отметка на точке:** отправляется сразу после сохранения визита всем участникам с включённым флагом, кроме автора.
-- **Напоминание о визите:** Vercel Cron раз в час вызывает `/api/cron/reminders` (защищён `CRON_SECRET`).
+- **Напоминание о визите:** запуск по расписанию (Netlify Scheduled Functions) раз в час вызывает `/api/cron/reminders` (защищён `CRON_SECRET`).
 - Бот может писать пользователю, только если тот запустил бота. Mini App открывается из бота, поэтому это условие выполняется.
 
 ## Фото
