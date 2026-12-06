@@ -15,12 +15,30 @@ let cached: z.infer<typeof schema> | undefined;
 
 export function env() {
   if (!cached) {
-    const result = schema.safeParse(process.env);
-    // Обычная ошибка (→ 500), а не ZodError (→ 400 с подробностями): названия ключей наружу не отдаём
-    if (!result.success) throw new Error(`Не заданы переменные окружения: ${result.error.issues.map((i) => i.path.join(".")).join(", ")}`);
-    cached = result.data;
+    const problems = envProblems();
+    // Обычная ошибка (→ 500), а не ZodError (→ 400 с подробностями для клиента)
+    if (problems.length > 0) throw new Error(`Переменные окружения с ошибками: ${problems.map((p) => p.name).join(", ")}`);
+    cached = schema.parse(process.env);
   }
   return cached;
+}
+
+/** Какие переменные не заданы или заданы неверно — только названия и причина, без значений. */
+export function envProblems() {
+  const result = schema.safeParse(process.env);
+  if (result.success) return [];
+  return result.error.issues.map((issue) => {
+    const name = issue.path.join(".");
+    const reason =
+      process.env[name] === undefined
+        ? "не задана"
+        : issue.code === "too_small"
+          ? "слишком короткое значение"
+          : issue.code === "invalid_format"
+            ? "неверный формат (нужен адрес https://…)"
+            : "неверное значение";
+    return { name, reason };
+  });
 }
 
 /** Вход без Telegram — только в локальной разработке. */
