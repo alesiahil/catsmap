@@ -6,9 +6,10 @@
 - [x] Бот @BotCatMap_bot, проект Supabase, схема БД применена
 - [x] Авторизация через Telegram `initData`
 - [x] Демо-данные: 3 точки, 7 котов, история визитов
-- [ ] Деплой на Netlify (catsmap.netlify.app) и подключение Mini App к боту
+- [x] Деплой на Netlify: [catsmap.netlify.app](https://catsmap.netlify.app), ключи настроены (`/api/health` — ок)
 - [x] PWA: установка на экран «Домой», вход через Telegram вне Mini App
-- [ ] Привязать домен к боту (@BotFather → `/setdomain`) и проверить PWA на iPhone и Android
+- [ ] @BotFather: Configure Mini App и Menu Button → `https://catsmap.netlify.app`; `/setdomain` → `catsmap.netlify.app`
+- [ ] Проверить вход и работу внутри Telegram и как PWA на iPhone и Android
 
 ## Фаза 1. Ядро: «идти сегодня или нет» ✅
 *Проверено в браузере (вход тестовым пользователем); проверка внутри Telegram — после деплоя.*
