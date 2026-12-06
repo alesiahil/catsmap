@@ -21,6 +21,7 @@ type WebApp = {
   };
   openTelegramLink(url: string): void;
   showAlert(message: string): void;
+  showConfirm(message: string, callback: (confirmed: boolean) => void): void;
 };
 
 declare global {
@@ -40,6 +41,13 @@ export function haptic(type: "success" | "error" | "tap") {
   if (!h) return;
   if (type === "tap") h.impactOccurred("light");
   else h.notificationOccurred(type);
+}
+
+/** Подтверждение действия: в Telegram — его диалог, вне Telegram — системный. */
+export function confirmAction(message: string): Promise<boolean> {
+  const tg = telegram();
+  if (tg) return new Promise((resolve) => tg.showConfirm(message, resolve));
+  return Promise.resolve(window.confirm(message));
 }
 
 /** Поделиться ссылкой: в Telegram — выбор чата, вне Telegram — системное меню «Поделиться» или копирование. */

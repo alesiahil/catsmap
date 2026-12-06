@@ -83,7 +83,12 @@ export function PointScreen() {
         <div className="flex flex-col gap-2">
           {visits.length === 0 && <p className="text-hint">Отметок пока нет.</p>}
           {visits.map((visit) => (
-            <VisitCard key={visit.id} visit={visit} catName={(catId) => (catsById.get(catId) ? catTitle(catsById.get(catId)!) : "кот")} />
+            <VisitCard
+              key={visit.id}
+              visit={visit}
+              editHref={`/points/${id}/visits/${visit.id}/edit`}
+              catName={(catId) => (catsById.get(catId) ? catTitle(catsById.get(catId)!) : "кот")}
+            />
           ))}
         </div>
       )}
@@ -95,7 +100,7 @@ export function PointScreen() {
 
 const FOOD_LABEL: Record<FoodState, string> = { present: "был", absent: "не было", unknown: "не смотрели" };
 
-function VisitCard({ visit, catName }: { visit: VisitEntry; catName: (id: string) => string }) {
+function VisitCard({ visit, editHref, catName }: { visit: VisitEntry; editHref: string; catName: (id: string) => string }) {
   const actions = [visit.leftFood && "🍗 оставлен корм", visit.addedWater && "💧 вода", visit.cleanedUp && "🧹 убрано"].filter(Boolean);
   const seen = visit.cats.filter((c) => c.status === "ate" || c.status === "seen");
 
@@ -115,6 +120,11 @@ function VisitCard({ visit, catName }: { visit: VisitEntry; catName: (id: string
       {visit.photoUrl && (
         // eslint-disable-next-line @next/next/no-img-element -- подписанная ссылка Supabase
         <img src={visit.photoUrl} alt="" className="mt-1 max-h-60 rounded-xl object-cover" />
+      )}
+      {visit.isMine && (
+        <Link href={editHref} className="self-start pt-1 text-link">
+          ✏️ Исправить
+        </Link>
       )}
     </div>
   );

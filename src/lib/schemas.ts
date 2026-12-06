@@ -27,6 +27,11 @@ export const createVisitSchema = z.object({
     .default([]),
 });
 
+/** Правка своего визита: те же поля; не переданные visitedAt и photoPath не меняются. */
+export const updateVisitSchema = createVisitSchema.omit({ clientRequestId: true, photoPath: true }).extend({
+  photoPath: z.string().max(200).optional(),
+});
+
 export const createCatSchema = z.object({
   name: z.string().trim().max(40).optional().default(""),
   color: z.string().trim().min(1, "Опишите окрас").max(100),
@@ -38,4 +43,5 @@ export const createCatSchema = z.object({
 
 export type CreatePointInput = z.input<typeof createPointSchema>;
 export type CreateVisitInput = z.input<typeof createVisitSchema>;
+export type UpdateVisitInput = z.input<typeof updateVisitSchema>;
 export type CreateCatInput = z.input<typeof createCatSchema>;

@@ -19,8 +19,18 @@ export class ApiError extends Error {
 export type Api = {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
+  patch<T>(path: string, body: unknown): Promise<T>;
+  delete<T>(path: string): Promise<T>;
   uploadPhoto(blob: Blob): Promise<string>;
 };
+
+/** Дольше этого запрос не ждём — лучше показать ошибку, чем бесконечное «Сохраняем…». */
+const REQUEST_TIMEOUT_MS = 30_000;
+const TIMEOUT_MESSAGE = "Сервер не ответил. Проверьте интернет и попробуйте ещё раз.";
+
+function isTimeout(error: unknown) {
+  return error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError");
+}
 
 type Session = { user: SessionUser; api: Api };
 
@@ -36,28 +46,50 @@ export function useSession(): Session {
 
 function makeApi(token: string, onUnauthorized: () => void): Api {
   async function request<T>(path: string, init: RequestInit): Promise<T> {
-    const response = await fetch(path, {
-      ...init,
-      headers: { ...init.headers, authorization: `Bearer ${token}` },
-    });
+    let response: Response;
+    try {
+      response = await fetch(path, {
+        ...init,
+        headers: { ...init.headers, authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new ApiError(0, isTimeout(error) ? TIMEOUT_MESSAGE : "Нет связи с сервером. Проверьте интернет.");
+    }
     const body = await response.json().catch(() => ({}));
     if (response.status === 401) onUnauthorized();
     if (!response.ok) throw new ApiError(response.status, body.error ?? "Что-то пошло не так");
     return body as T;
   }
 
+  const json = (method: string, body: unknown): RequestInit => ({
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+  });
+
   return {
     get: (path) => request(path, { method: "GET" }),
-    post: (path, body) =>
-      request(path, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body ?? {}),
-      }),
+    post: (path, body) => request(path, json("POST", body)),
+    patch: (path, body) => request(path, json("PATCH", body)),
+    delete: (path) => request(path, { method: "DELETE" }),
     async uploadPhoto(blob) {
-      const form = new FormData();
-      form.append("file", blob, "photo.jpg");
-      const { path } = await request<{ path: string }>("/api/uploads", { method: "POST", body: form });
+      // Файл идёт напрямую в хранилище по подписанной ссылке, минуя наш сервер
+      const { path, uploadUrl } = await request<{ path: string; uploadUrl: string }>(
+        "/api/uploads",
+        json("POST", { contentType: blob.type || "image/jpeg" }),
+      );
+      try {
+        const response = await fetch(uploadUrl, {
+          method: "PUT",
+          headers: { "content-type": blob.type || "image/jpeg" },
+          body: blob,
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+      } catch (error) {
+        throw new ApiError(0, isTimeout(error) ? "Фото грузится слишком долго. Попробуйте ещё раз." : "Не удалось загрузить фото");
+      }
       return path;
     },
   };

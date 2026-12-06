@@ -114,7 +114,16 @@ export function CatAvatar({ cat, size = 64 }: { cat: Pick<CatSummary, "id" | "na
 }
 
 /** Выбор фото с камеры/галереи: сжимает, удаляет EXIF, загружает. Возвращает путь в хранилище. */
-export function PhotoPicker({ onUploaded, label = "📷 Добавить фото" }: { onUploaded: (path: string | null) => void; label?: string }) {
+/** Выбор и загрузка фото. onBusyChange — пока фото грузится, сохранять форму рано. */
+export function PhotoPicker({
+  onUploaded,
+  onBusyChange,
+  label = "📷 Добавить фото",
+}: {
+  onUploaded: (path: string | null) => void;
+  onBusyChange?: (busy: boolean) => void;
+  label?: string;
+}) {
   const { api } = useSession();
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -123,6 +132,7 @@ export function PhotoPicker({ onUploaded, label = "📷 Добавить фот�
   async function onChange(file: File | undefined) {
     if (!file) return;
     setState("uploading");
+    onBusyChange?.(true);
     try {
       const blob = await compressPhoto(file);
       setPreview(URL.createObjectURL(blob));
@@ -131,6 +141,8 @@ export function PhotoPicker({ onUploaded, label = "📷 Добавить фот�
     } catch {
       setState("error");
       onUploaded(null);
+    } finally {
+      onBusyChange?.(false);
     }
   }
 

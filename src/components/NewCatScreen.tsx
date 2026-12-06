@@ -20,10 +20,17 @@ export function NewCatScreen() {
   const [features, setFeatures] = useState("");
   const [sex, setSex] = useState<CatSex>("unknown");
   const [likelyOwned, setLikelyOwned] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
+    // Кнопка не блокируется молча: объясняем, чего не хватает
+    if (!color.trim()) {
+      haptic("error");
+      setError("Выберите или опишите окрас — по нему кота узнают другие кормящие.");
+      return;
+    }
     setSaving(true);
     setError(null);
     const body: CreateCatInput = {
@@ -48,25 +55,35 @@ export function NewCatScreen() {
     <Screen
       title="Новый кот"
       footer={
-        <Button onClick={save} disabled={saving || !color.trim()}>
-          {saving ? "Сохраняем…" : "Добавить кота"}
+        <Button onClick={save} disabled={saving || photoBusy}>
+          {saving ? "Сохраняем…" : photoBusy ? "Ждём фото…" : "Добавить кота"}
         </Button>
       }
     >
-      <PhotoPicker onUploaded={setPhotoPath} label="📷 Фото кота" />
+      <PhotoPicker onUploaded={setPhotoPath} onBusyChange={setPhotoBusy} label="📷 Фото кота" />
       <p className="-mt-2 text-xs text-hint">С фото другим кормящим проще понять, о ком речь. Геометка из фото удаляется.</p>
 
-      <Section title="Окрас">
+      <Section title="Окрас *">
         <div className="flex flex-wrap gap-2">
           {COLORS.map((c) => (
-            <Chip key={c} selected={color === c} onClick={() => setColor(c)}>
+            <Chip
+              key={c}
+              selected={color === c}
+              onClick={() => {
+                setColor(c);
+                setError(null);
+              }}
+            >
               {c}
             </Chip>
           ))}
         </div>
         <input
           value={color}
-          onChange={(e) => setColor(e.target.value)}
+          onChange={(e) => {
+            setColor(e.target.value);
+            setError(null);
+          }}
           maxLength={100}
           placeholder="Или опишите: «серый, белая грудка»"
           className="rounded-xl bg-section px-4 py-3 outline-none"

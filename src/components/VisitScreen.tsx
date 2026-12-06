@@ -3,9 +3,9 @@
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { catTitle } from "@/lib/format";
-import type { CreateVisitInput } from "@/lib/schemas";
-import { haptic } from "@/lib/telegram";
-import type { FoodState, PointDetail, SightingStatus } from "@/lib/types";
+import type { CreateVisitInput, UpdateVisitInput } from "@/lib/schemas";
+import { confirmAction, haptic } from "@/lib/telegram";
+import type { FoodState, PointDetail, SightingStatus, VisitEntry } from "@/lib/types";
 import { useApiData } from "@/lib/use-api-data";
 import { useSession } from "./SessionProvider";
 import { Button, CatAvatar, Chip, ErrorText, LoadingOrError, PhotoPicker, Screen, Section } from "./ui";
@@ -14,34 +14,69 @@ import { Button, CatAvatar, Chip, ErrorText, LoadingOrError, PhotoPicker, Screen
 const NEXT_SIGHTING: Record<"none" | "ate" | "seen", "none" | "ate" | "seen"> = { none: "ate", ate: "seen", seen: "none" };
 const SIGHTING_BADGE = { ate: "🍗 ел", seen: "👀 видели" } as const;
 
+/** Значение для <input type="datetime-local"> во времени устройства. */
+function toLocalInput(iso: string) {
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** Если «корм после» не указан явно: оставили корм → корм есть; иначе — как было при приходе. */
+function derivedFoodAfter(leftFood: boolean, foodOnArrival: FoodState): FoodState {
+  return leftFood ? "present" : foodOnArrival;
+}
+
 /**
- * Отметка визита. Разделяем факты: «корм был при приходе», «оставлен корм», «какие коты ели».
+ * Отметка визита (/points/[id]/visit) или правка своего (/points/[id]/visits/[visitId]/edit).
+ * Разделяем факты: «корм был при приходе», «оставлен корм», «какие коты ели».
  * Обязательных полей нет, кроме состояния корма при приходе (по умолчанию «не смотрели»).
  */
 export function VisitScreen() {
-  const { id } = useParams<{ id: string }>();
+  const { id, visitId } = useParams<{ id: string; visitId?: string }>();
+  const { data, error: loadError } = useApiData<PointDetail>(`/api/points/${id}`);
+  const existing = visitId ? data?.visits.find((v) => v.id === visitId && v.isMine) : undefined;
+
+  if (!data || (visitId && !existing)) {
+    return (
+      <Screen title="Визит">
+        <LoadingOrError error={loadError ?? (data ? "Визит не найден или его отметил другой человек" : null)} />
+      </Screen>
+    );
+  }
+  return <VisitForm data={data} existing={existing} />;
+}
+
+function VisitForm({ data, existing }: { data: PointDetail; existing?: VisitEntry }) {
+  const id = data.point.id;
   const router = useRouter();
   const { api } = useSession();
-  const { data, error: loadError } = useApiData<PointDetail>(`/api/points/${id}`);
 
   // Один id на всё время жизни формы: повторное «Сохранить» не создаст дубль
   const [clientRequestId] = useState(() => crypto.randomUUID());
-  const [foodOnArrival, setFoodOnArrival] = useState<FoodState>("unknown");
-  const [leftFood, setLeftFood] = useState(false);
-  const [addedWater, setAddedWater] = useState(false);
-  const [cleanedUp, setCleanedUp] = useState(false);
-  const [foodAfterManual, setFoodAfterManual] = useState<FoodState | null>(null);
-  const [sightings, setSightings] = useState<Record<string, "ate" | "seen">>({});
-  const [showMore, setShowMore] = useState(false);
-  const [comment, setComment] = useState("");
-  const [foodNote, setFoodNote] = useState("");
-  const [visitedAt, setVisitedAt] = useState("");
+  const [foodOnArrival, setFoodOnArrival] = useState<FoodState>(existing?.foodOnArrival ?? "unknown");
+  const [leftFood, setLeftFood] = useState(existing?.leftFood ?? false);
+  const [addedWater, setAddedWater] = useState(existing?.addedWater ?? false);
+  const [cleanedUp, setCleanedUp] = useState(existing?.cleanedUp ?? false);
+  const [foodAfterManual, setFoodAfterManual] = useState<FoodState | null>(() =>
+    existing && existing.foodAfter !== derivedFoodAfter(existing.leftFood, existing.foodOnArrival) ? existing.foodAfter : null,
+  );
+  const [sightings, setSightings] = useState<Record<string, "ate" | "seen">>(() =>
+    Object.fromEntries(
+      (existing?.cats ?? [])
+        .filter((c) => c.status === "ate" || c.status === "seen")
+        .map((c) => [c.catId, c.status as "ate" | "seen"]),
+    ),
+  );
+  const [showMore, setShowMore] = useState(Boolean(existing));
+  const [comment, setComment] = useState(existing?.comment ?? "");
+  const [foodNote, setFoodNote] = useState(existing?.foodNote ?? "");
+  const [initialVisitedAt] = useState(() => (existing ? toLocalInput(existing.visitedAt) : ""));
+  const [visitedAt, setVisitedAt] = useState(initialVisitedAt);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Если не указано явно: оставили корм → корм есть; иначе — как было при приходе
-  const foodAfter: FoodState = foodAfterManual ?? (leftFood ? "present" : foodOnArrival);
+  const foodAfter: FoodState = foodAfterManual ?? derivedFoodAfter(leftFood, foodOnArrival);
 
   function toggleCat(catId: string) {
     haptic("tap");
@@ -57,9 +92,9 @@ export function VisitScreen() {
   async function save() {
     setSaving(true);
     setError(null);
-    const body: CreateVisitInput = {
-      clientRequestId,
-      visitedAt: visitedAt ? new Date(visitedAt).toISOString() : undefined,
+    const fields = {
+      // При правке время отправляем, только если его поменяли
+      visitedAt: visitedAt && visitedAt !== initialVisitedAt ? new Date(visitedAt).toISOString() : undefined,
       foodOnArrival,
       leftFood,
       addedWater,
@@ -67,11 +102,16 @@ export function VisitScreen() {
       foodAfter,
       foodNote,
       comment,
-      photoPath,
       cats: Object.entries(sightings).map(([catId, status]) => ({ catId, status: status as SightingStatus })),
     };
     try {
-      await api.post(`/api/points/${id}/visits`, body);
+      if (existing) {
+        const body: UpdateVisitInput = { ...fields, photoPath: photoPath ?? undefined };
+        await api.patch(`/api/visits/${existing.id}`, body);
+      } else {
+        const body: CreateVisitInput = { ...fields, clientRequestId, photoPath };
+        await api.post(`/api/points/${id}/visits`, body);
+      }
       haptic("success");
       router.back();
     } catch (e) {
@@ -81,24 +121,34 @@ export function VisitScreen() {
     }
   }
 
-  if (!data) {
-    return (
-      <Screen title="Визит">
-        <LoadingOrError error={loadError} />
-      </Screen>
-    );
+  async function remove() {
+    if (!existing || !(await confirmAction("Удалить этот визит? Он пропадёт из истории точки."))) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.delete(`/api/visits/${existing.id}`);
+      haptic("success");
+      router.back();
+    } catch (e) {
+      haptic("error");
+      setError(e instanceof Error ? e.message : "Не удалось удалить");
+      setSaving(false);
+    }
   }
 
   return (
     <Screen
-      title={data.point.name}
+      title={existing ? "Исправить визит" : data.point.name}
       footer={
-        <Button onClick={save} disabled={saving}>
-          {saving ? "Сохраняем…" : "Сохранить визит"}
+        <Button onClick={save} disabled={saving || photoBusy}>
+          {saving ? "Сохраняем…" : photoBusy ? "Ждём фото…" : existing ? "Сохранить изменения" : "Сохранить визит"}
         </Button>
       }
     >
+      {existing && <p className="-mt-2 text-sm text-hint">{data.point.name}</p>}
+
       <Section title="Корм, когда пришли">
+        <p className="text-sm text-hint">Был ли корм в миске до того, как вы что-то положили.</p>
         <div className="flex flex-wrap gap-2">
           <Chip selected={foodOnArrival === "present"} onClick={() => setFoodOnArrival("present")}>
             Был
@@ -197,9 +247,10 @@ export function VisitScreen() {
             placeholder="Комментарий: «Серенький прихрамывает», «появился новый рыжий»"
             className="rounded-xl bg-section px-4 py-3 outline-none"
           />
-          <PhotoPicker onUploaded={setPhotoPath} />
+          {existing?.photoUrl && !photoPath && <p className="text-sm text-hint">Фото уже есть — новое заменит его.</p>}
+          <PhotoPicker onUploaded={setPhotoPath} onBusyChange={setPhotoBusy} />
           <label className="flex flex-col gap-1">
-            <span className="text-sm text-hint">Когда были (если не сейчас)</span>
+            <span className="text-sm text-hint">{existing ? "Когда были" : "Когда были (если не сейчас)"}</span>
             <input
               type="datetime-local"
               value={visitedAt}
@@ -211,6 +262,12 @@ export function VisitScreen() {
       )}
 
       {error && <ErrorText>{error}</ErrorText>}
+
+      {existing && (
+        <button type="button" onClick={remove} disabled={saving} className="py-2 text-sm text-danger disabled:opacity-50">
+          Удалить визит
+        </button>
+      )}
     </Screen>
   );
 }
