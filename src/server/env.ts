@@ -3,7 +3,8 @@ import { z } from "zod";
 
 const schema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().min(1),
-  TELEGRAM_BOT_USERNAME: z.string().min(1),
+  // Без @ и ссылки: BotCatMap_bot. Из него строятся ссылки-приглашения t.me/<бот>?startapp=…
+  TELEGRAM_BOT_USERNAME: z.string().regex(/^[A-Za-z0-9_]{5,32}$/),
   // Вход на сайте (OpenID Connect): @BotFather → бот → Login Widget → Client Secret. Без него работает только Mini App
   TELEGRAM_LOGIN_CLIENT_SECRET: z.string().optional(),
   SUPABASE_URL: z.url(),
@@ -36,8 +37,10 @@ export function envProblems() {
         ? "не задана"
         : issue.code === "too_small"
           ? "слишком короткое значение"
-          : issue.code === "invalid_format"
-            ? `неверный формат (нужен адрес https://…): ${formatHints(process.env[name])}`
+          : issue.code === "invalid_format" && name === "TELEGRAM_BOT_USERNAME"
+            ? "неверный формат (нужно имя бота без @ и звёздочек, например BotCatMap_bot)"
+            : issue.code === "invalid_format"
+              ? `неверный формат (нужен адрес https://…): ${formatHints(process.env[name])}`
             : "неверное значение";
     return { name, reason };
   });
