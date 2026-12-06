@@ -77,6 +77,8 @@ function VisitForm({ data, existing }: { data: PointDetail; existing?: VisitEntr
   const [error, setError] = useState<string | null>(null);
 
   const foodAfter: FoodState = foodAfterManual ?? derivedFoodAfter(leftFood, foodOnArrival);
+  // Архивных котов не предлагаем; при правке оставляем тех, кто уже отмечен в этом визите
+  const cats = data.cats.filter((c) => !c.archivedAt || existing?.cats.some((s) => s.catId === c.id));
 
   function toggleCat(catId: string) {
     haptic("tap");
@@ -180,13 +182,13 @@ function VisitForm({ data, existing }: { data: PointDetail; existing?: VisitEntr
       </Section>
 
       <Section title="Кого видели">
-        {data.cats.length === 0 ? (
+        {cats.length === 0 ? (
           <p className="text-sm text-hint">На точке ещё нет котов — их можно добавить в карточке точки.</p>
         ) : (
           <>
             <p className="text-sm text-hint">Тап — ел, ещё тап — видели, но не ел. Не отмеченные не значат «пропал».</p>
             <div className="grid grid-cols-3 gap-2">
-              {data.cats.map((cat) => {
+              {cats.map((cat) => {
                 const s = sightings[cat.id];
                 return (
                   <button

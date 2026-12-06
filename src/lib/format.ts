@@ -1,4 +1,4 @@
-import type { CatSex, CatSummary, PointStatus, PointSummary, SightingStatus } from "./types";
+import type { CatArchiveReason, CatSex, CatSummary, PointStatus, PointSummary, SightingStatus } from "./types";
 
 const TZ = "Europe/Minsk";
 
@@ -96,6 +96,23 @@ export function sightingText(status: SightingStatus, sex: CatSex): string {
       return "не видели";
     case "unsure":
       return "не уверены";
+  }
+}
+
+/** Причина архива — с учётом пола: «погибла», «забрали домой». */
+export function archiveReasonText(reason: CatArchiveReason, sex: CatSex = "unknown"): string {
+  const f = sex === "female";
+  switch (reason) {
+    case "died":
+      return f ? "погибла" : sex === "male" ? "погиб" : "погиб(ла)";
+    case "adopted":
+      return "забрали домой";
+    case "owner_found":
+      return "нашлись хозяева";
+    case "missing":
+      return f ? "давно пропала" : sex === "male" ? "давно пропал" : "давно пропал(а)";
+    case "other":
+      return "в архиве";
   }
 }
 

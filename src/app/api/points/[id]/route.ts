@@ -17,6 +17,8 @@ type CatRow = {
   origin: CatSummary["origin"];
   main_photo_path: string | null;
   merged_into: string | null;
+  archived_at: string | null;
+  archive_reason: CatSummary["archiveReason"];
 };
 
 type VisitRow = {
@@ -46,7 +48,7 @@ export const GET = handler(async (request: NextRequest, ctx: RouteContext<"/api/
     db().rpc("points_for_user", { p_user_id: userId, p_point_id: id }),
     db()
       .from("cat_points")
-      .select("cat:cats!inner(id, name, color, features, origin, main_photo_path, merged_into)")
+      .select("cat:cats!inner(id, name, color, features, origin, main_photo_path, merged_into, archived_at, archive_reason)")
       .eq("point_id", id),
     db()
       .from("visits")
@@ -87,6 +89,8 @@ export const GET = handler(async (request: NextRequest, ctx: RouteContext<"/api/
         origin: c.origin,
         photoUrl: c.main_photo_path ? (urls[c.main_photo_path] ?? null) : null,
         lastSeenAt: lastSeenById.get(c.id) ?? null,
+        archivedAt: c.archived_at,
+        archiveReason: c.archive_reason,
       }))
       .sort((a, b) => (a.name ?? a.color).localeCompare(b.name ?? b.color, "ru")),
     visits: visits.map((v) => ({

@@ -41,6 +41,14 @@ export const createCatSchema = z.object({
   photoPath: z.string().max(200).nullable().optional().default(null),
 });
 
+/** Правка кота: те же поля; не переданный photoPath не меняет фото. */
+export const updateCatSchema = createCatSchema.omit({ photoPath: true }).extend({ photoPath: z.string().max(200).optional() });
+
+export const archiveCatSchema = z.object({
+  reason: z.enum(["died", "adopted", "owner_found", "missing", "other"]),
+  note: z.string().trim().max(300).optional().default(""),
+});
+
 export const createInviteSchema = z.object({ pointIds: z.array(z.uuid()).min(1, "Выберите хотя бы одну точку").max(50) });
 
 export const planSchema = z.object({
@@ -54,3 +62,5 @@ export type UpdateVisitInput = z.input<typeof updateVisitSchema>;
 export type CreateCatInput = z.input<typeof createCatSchema>;
 export type CreateInviteInput = z.input<typeof createInviteSchema>;
 export type PlanInput = z.input<typeof planSchema>;
+export type UpdateCatInput = z.input<typeof updateCatSchema>;
+export type ArchiveCatInput = z.input<typeof archiveCatSchema>;

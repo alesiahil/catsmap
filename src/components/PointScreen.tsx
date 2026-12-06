@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { catTitle, formatDateTime, pluralCats, pluralPeople, SIGHTING_EMOJI, timeAgo } from "@/lib/format";
+import { archiveReasonText, catTitle, formatDateTime, pluralCats, pluralPeople, SIGHTING_EMOJI, timeAgo } from "@/lib/format";
 import { haptic, shareLink } from "@/lib/telegram";
-import type { FoodState, PointDetail, VisitEntry } from "@/lib/types";
+import type { CatSummary, FoodState, PointDetail, VisitEntry } from "@/lib/types";
 import { useApiData } from "@/lib/use-api-data";
 import { ScheduleTab } from "./ScheduleTab";
 import { useSession } from "./SessionProvider";
@@ -28,7 +28,10 @@ export function PointScreen() {
   }
 
   const { point, cats, visits, members } = data;
+  // Имена нужны и для архивных котов — они встречаются в истории визитов
   const catsById = new Map(cats.map((c) => [c.id, c]));
+  const activeCats = cats.filter((c) => !c.archivedAt);
+  const archivedCats = cats.filter((c) => c.archivedAt);
 
   return (
     <Screen
@@ -46,7 +49,7 @@ export function PointScreen() {
       <div className="flex rounded-xl bg-section p-1 text-sm">
         {(
           [
-            ["cats", `Коты (${cats.length})`],
+            ["cats", `Коты (${activeCats.length})`],
             ["history", "История"],
             ["schedule", "График"],
             ["members", `Люди (${members.length})`],
@@ -64,20 +67,23 @@ export function PointScreen() {
 
       {tab === "cats" && (
         <div className="flex flex-col gap-2">
-          {cats.length === 0 && <p className="text-hint">Котов ещё не добавили. Добавьте первого — с фото их проще узнавать.</p>}
-          {cats.map((cat) => (
-            <Link key={cat.id} href={`/cats/${cat.id}`} className="flex items-center gap-3 rounded-2xl bg-section p-3">
-              <CatAvatar cat={cat} size={56} />
-              <div className="min-w-0">
-                <p className="font-medium">{catTitle(cat)}</p>
-                {cat.name && <p className="truncate text-sm text-hint">{cat.color}</p>}
-                <p className="text-sm text-hint">{cat.lastSeenAt ? `Видели ${timeAgo(cat.lastSeenAt)}` : "Ещё не отмечали"}</p>
-              </div>
-            </Link>
+          {activeCats.length === 0 && <p className="text-hint">Котов ещё не добавили. Добавьте первого — с фото их проще узнавать.</p>}
+          {activeCats.map((cat) => (
+            <CatRow key={cat.id} cat={cat} />
           ))}
           <Link href={`/points/${id}/cats/new`} className="rounded-2xl border border-dashed border-hint/40 p-3 text-center text-link">
             + Добавить кота
           </Link>
+          {archivedCats.length > 0 && (
+            <details className="mt-2">
+              <summary className="cursor-pointer py-2 text-sm text-hint">📦 В архиве ({archivedCats.length})</summary>
+              <div className="flex flex-col gap-2 opacity-70">
+                {archivedCats.map((cat) => (
+                  <CatRow key={cat.id} cat={cat} />
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       )}
 
@@ -99,6 +105,25 @@ export function PointScreen() {
 
       {tab === "members" && <Members data={data} />}
     </Screen>
+  );
+}
+
+function CatRow({ cat }: { cat: CatSummary }) {
+  return (
+    <Link href={`/cats/${cat.id}`} className="flex items-center gap-3 rounded-2xl bg-section p-3">
+      <CatAvatar cat={cat} size={56} />
+      <div className="min-w-0">
+        <p className="font-medium">{catTitle(cat)}</p>
+        {cat.name && <p className="truncate text-sm text-hint">{cat.color}</p>}
+        <p className="text-sm text-hint">
+          {cat.archiveReason
+            ? archiveReasonText(cat.archiveReason)
+            : cat.lastSeenAt
+              ? `Видели ${timeAgo(cat.lastSeenAt)}`
+              : "Ещё не отмечали"}
+        </p>
+      </div>
+    </Link>
   );
 }
 

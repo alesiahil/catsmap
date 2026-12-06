@@ -25,6 +25,8 @@ export type PointSummary = {
   isDemo: boolean;
 };
 
+export type CatArchiveReason = "died" | "adopted" | "owner_found" | "missing" | "other";
+
 export type CatSummary = {
   id: string;
   name: string | null;
@@ -33,6 +35,9 @@ export type CatSummary = {
   origin: CatOrigin;
   photoUrl: string | null;
   lastSeenAt: string | null;
+  /** В архиве: погиб, забрали домой и т. п. Такие коты не показываются среди котов точки. */
+  archivedAt: string | null;
+  archiveReason: CatArchiveReason | null;
 };
 
 export type VisitEntry = {
@@ -59,7 +64,9 @@ export type PointDetail = {
 };
 
 export type CatDetail = {
-  cat: CatSummary & { sex: CatSex; features: string | null; createdAt: string };
+  cat: CatSummary & { sex: CatSex; features: string | null; createdAt: string; archiveNote: string | null };
+  /** Удалить может только тот, кто добавил кота (например, добавлен по ошибке). */
+  canDelete: boolean;
   photos: string[];
   points: { id: string; name: string }[];
   sightings: { visitId: string; visitedAt: string; pointId: string; pointName: string; status: SightingStatus; userName: string }[];
