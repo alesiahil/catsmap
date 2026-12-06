@@ -4,7 +4,8 @@ import { z } from "zod";
 const schema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().min(1),
   // Без @ и ссылки: BotCatMap_bot. Из него строятся ссылки-приглашения t.me/<бот>?startapp=…
-  TELEGRAM_BOT_USERNAME: z.string().regex(/^[A-Za-z0-9_]{5,32}$/),
+  // Формат проверяет только /api/health: неверное имя ломает приглашения, но не должно ронять весь сайт
+  TELEGRAM_BOT_USERNAME: z.string().min(1),
   // Вход на сайте (OpenID Connect): @BotFather → бот → Login Widget → Client Secret. Без него работает только Mini App
   TELEGRAM_LOGIN_CLIENT_SECRET: z.string().optional(),
   SUPABASE_URL: z.url(),
@@ -18,10 +19,10 @@ let cached: z.infer<typeof schema> | undefined;
 
 export function env() {
   if (!cached) {
-    const problems = envProblems();
+    const result = schema.safeParse(process.env);
     // Обычная ошибка (→ 500), а не ZodError (→ 400 с подробностями для клиента)
-    if (problems.length > 0) throw new Error(`Переменные окружения с ошибками: ${problems.map((p) => p.name).join(", ")}`);
-    cached = schema.parse(process.env);
+    if (!result.success) throw new Error(`Переменные окружения с ошибками: ${envProblems().map((p) => p.name).join(", ")}`);
+    cached = result.data;
   }
   return cached;
 }
@@ -29,21 +30,24 @@ export function env() {
 /** Какие переменные не заданы или заданы неверно — только названия и причина, без значений. */
 export function envProblems() {
   const result = schema.safeParse(process.env);
-  if (result.success) return [];
-  return result.error.issues.map((issue) => {
+  const username = process.env.TELEGRAM_BOT_USERNAME;
+  const usernameProblem =
+    username && !/^[A-Za-z0-9_]{5,32}$/.test(username)
+      ? [{ name: "TELEGRAM_BOT_USERNAME", reason: "неверный формат (нужно имя бота без @ и звёздочек, например BotCatMap_bot)" }]
+      : [];
+  if (result.success) return usernameProblem;
+  return [...usernameProblem, ...result.error.issues.map((issue) => {
     const name = issue.path.join(".");
     const reason =
       process.env[name] === undefined
         ? "не задана"
         : issue.code === "too_small"
           ? "слишком короткое значение"
-          : issue.code === "invalid_format" && name === "TELEGRAM_BOT_USERNAME"
-            ? "неверный формат (нужно имя бота без @ и звёздочек, например BotCatMap_bot)"
-            : issue.code === "invalid_format"
-              ? `неверный формат (нужен адрес https://…): ${formatHints(process.env[name])}`
+          : issue.code === "invalid_format"
+            ? `неверный формат (нужен адрес https://…): ${formatHints(process.env[name])}`
             : "неверное значение";
     return { name, reason };
-  });
+  })];
 }
 
 /** Вход без Telegram — только в локальной разработке. */
