@@ -1,0 +1,70 @@
+// Типы ответов API — общие для сервера и клиента.
+
+export type FoodState = "present" | "absent" | "unknown";
+export type SightingStatus = "ate" | "seen" | "not_seen" | "unsure";
+export type PointStatus = "fed_recently" | "fed_today" | "food_present" | "no_food" | "visited" | "stale" | "unknown";
+export type MemberRole = "owner" | "admin" | "member";
+export type CatSex = "unknown" | "male" | "female";
+export type CatOrigin = "unknown" | "likely_stray" | "likely_owned" | "owned_confirmed";
+
+export type SessionUser = { id: string; displayName: string; username: string | null };
+
+export type PointSummary = {
+  id: string;
+  name: string;
+  placeHint: string | null;
+  lat: number;
+  lng: number;
+  role: MemberRole;
+  membersCount: number;
+  status: PointStatus;
+  lastVisitAt: string | null;
+  lastFedAt: string | null;
+  lastFoodState: FoodState | null;
+  catsCount: number;
+  isDemo: boolean;
+};
+
+export type CatSummary = {
+  id: string;
+  name: string | null;
+  color: string;
+  features: string | null;
+  origin: CatOrigin;
+  photoUrl: string | null;
+  lastSeenAt: string | null;
+};
+
+export type VisitEntry = {
+  id: string;
+  visitedAt: string;
+  userName: string;
+  isMine: boolean;
+  foodOnArrival: FoodState;
+  foodAfter: FoodState;
+  leftFood: boolean;
+  addedWater: boolean;
+  cleanedUp: boolean;
+  foodNote: string | null;
+  comment: string | null;
+  photoUrl: string | null;
+  cats: { catId: string; status: SightingStatus }[];
+};
+
+export type PointDetail = {
+  point: PointSummary;
+  cats: CatSummary[];
+  visits: VisitEntry[];
+  members: { userId: string; displayName: string; role: MemberRole }[];
+};
+
+export type CatDetail = {
+  cat: CatSummary & { sex: CatSex; features: string | null; createdAt: string };
+  photos: string[];
+  points: { id: string; name: string }[];
+  sightings: { visitId: string; visitedAt: string; pointId: string; pointName: string; status: SightingStatus; userName: string }[];
+};
+
+export type NearbyPoint = { id: string; name: string; distanceM: number; isMember: boolean };
+
+export type InvitePreview = { pointId: string; pointName: string; membersCount: number; alreadyMember: boolean };

@@ -1,0 +1,216 @@
+"use client";
+
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { catTitle } from "@/lib/format";
+import type { CreateVisitInput } from "@/lib/schemas";
+import { haptic } from "@/lib/telegram";
+import type { FoodState, PointDetail, SightingStatus } from "@/lib/types";
+import { useApiData } from "@/lib/use-api-data";
+import { useSession } from "./SessionProvider";
+import { Button, CatAvatar, Chip, ErrorText, LoadingOrError, PhotoPicker, Screen, Section } from "./ui";
+
+// Тап по коту: не отмечен → ел → видели → не отмечен
+const NEXT_SIGHTING: Record<"none" | "ate" | "seen", "none" | "ate" | "seen"> = { none: "ate", ate: "seen", seen: "none" };
+const SIGHTING_BADGE = { ate: "🍗 ел", seen: "👀 видели" } as const;
+
+/**
+ * Отметка визита. Разделяем факты: «корм был при приходе», «оставлен корм», «какие коты ели».
+ * Обязательных полей нет, кроме состояния корма при приходе (по умолчанию «не смотрели»).
+ */
+export function VisitScreen() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { api } = useSession();
+  const { data, error: loadError } = useApiData<PointDetail>(`/api/points/${id}`);
+
+  // Один id на всё время жизни формы: повторное «Сохранить» не создаст дубль
+  const [clientRequestId] = useState(() => crypto.randomUUID());
+  const [foodOnArrival, setFoodOnArrival] = useState<FoodState>("unknown");
+  const [leftFood, setLeftFood] = useState(false);
+  const [addedWater, setAddedWater] = useState(false);
+  const [cleanedUp, setCleanedUp] = useState(false);
+  const [foodAfterManual, setFoodAfterManual] = useState<FoodState | null>(null);
+  const [sightings, setSightings] = useState<Record<string, "ate" | "seen">>({});
+  const [showMore, setShowMore] = useState(false);
+  const [comment, setComment] = useState("");
+  const [foodNote, setFoodNote] = useState("");
+  const [visitedAt, setVisitedAt] = useState("");
+  const [photoPath, setPhotoPath] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Если не указано явно: оставили корм → корм есть; иначе — как было при приходе
+  const foodAfter: FoodState = foodAfterManual ?? (leftFood ? "present" : foodOnArrival);
+
+  function toggleCat(catId: string) {
+    haptic("tap");
+    setSightings((prev) => {
+      const next = NEXT_SIGHTING[prev[catId] ?? "none"];
+      const copy = { ...prev };
+      if (next === "none") delete copy[catId];
+      else copy[catId] = next;
+      return copy;
+    });
+  }
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    const body: CreateVisitInput = {
+      clientRequestId,
+      visitedAt: visitedAt ? new Date(visitedAt).toISOString() : undefined,
+      foodOnArrival,
+      leftFood,
+      addedWater,
+      cleanedUp,
+      foodAfter,
+      foodNote,
+      comment,
+      photoPath,
+      cats: Object.entries(sightings).map(([catId, status]) => ({ catId, status: status as SightingStatus })),
+    };
+    try {
+      await api.post(`/api/points/${id}/visits`, body);
+      haptic("success");
+      router.back();
+    } catch (e) {
+      haptic("error");
+      setError(e instanceof Error ? e.message : "Не удалось сохранить");
+      setSaving(false);
+    }
+  }
+
+  if (!data) {
+    return (
+      <Screen title="Визит">
+        <LoadingOrError error={loadError} />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen
+      title={data.point.name}
+      footer={
+        <Button onClick={save} disabled={saving}>
+          {saving ? "Сохраняем…" : "Сохранить визит"}
+        </Button>
+      }
+    >
+      <Section title="Корм, когда пришли">
+        <div className="flex flex-wrap gap-2">
+          <Chip selected={foodOnArrival === "present"} onClick={() => setFoodOnArrival("present")}>
+            Был
+          </Chip>
+          <Chip selected={foodOnArrival === "absent"} onClick={() => setFoodOnArrival("absent")}>
+            Не было
+          </Chip>
+          <Chip selected={foodOnArrival === "unknown"} onClick={() => setFoodOnArrival("unknown")}>
+            Не смотрели
+          </Chip>
+        </div>
+      </Section>
+
+      <Section title="Что сделали">
+        <div className="flex flex-wrap gap-2">
+          <Chip selected={leftFood} onClick={() => setLeftFood(!leftFood)}>
+            🍗 Оставили корм
+          </Chip>
+          <Chip selected={addedWater} onClick={() => setAddedWater(!addedWater)}>
+            💧 Вода
+          </Chip>
+          <Chip selected={cleanedUp} onClick={() => setCleanedUp(!cleanedUp)}>
+            🧹 Убрали
+          </Chip>
+        </div>
+        {!leftFood && !addedWater && !cleanedUp && (
+          <p className="text-sm text-hint">Ничего не выбрано — сохранится как проверка. Это тоже полезно: другие увидят, что корм уже есть.</p>
+        )}
+      </Section>
+
+      <Section title="Кого видели">
+        {data.cats.length === 0 ? (
+          <p className="text-sm text-hint">На точке ещё нет котов — их можно добавить в карточке точки.</p>
+        ) : (
+          <>
+            <p className="text-sm text-hint">Тап — ел, ещё тап — видели, но не ел. Не отмеченные не значат «пропал».</p>
+            <div className="grid grid-cols-3 gap-2">
+              {data.cats.map((cat) => {
+                const s = sightings[cat.id];
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => toggleCat(cat.id)}
+                    className={`flex flex-col items-center gap-1 rounded-2xl border-2 p-2 transition active:scale-95 ${
+                      s === "ate" ? "border-green-600 bg-green-600/10" : s === "seen" ? "border-sky-600 bg-sky-600/10" : "border-transparent bg-section"
+                    }`}
+                  >
+                    <CatAvatar cat={cat} size={72} />
+                    <span className="line-clamp-1 text-sm">{catTitle(cat)}</span>
+                    <span className="h-5 text-xs">{s ? SIGHTING_BADGE[s] : ""}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </Section>
+
+      {!showMore ? (
+        <button className="text-left text-sm text-link" onClick={() => setShowMore(true)}>
+          + Комментарий, фото, корм после визита, другое время
+        </button>
+      ) : (
+        <Section title="Дополнительно">
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-hint">Корм после визита</span>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["present", "Остался"],
+                  ["absent", "Не осталось"],
+                  ["unknown", "Не знаю"],
+                ] as const
+              ).map(([value, label]) => (
+                <Chip key={value} selected={foodAfter === value} onClick={() => setFoodAfterManual(value)}>
+                  {label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+          {leftFood && (
+            <input
+              value={foodNote}
+              onChange={(e) => setFoodNote(e.target.value)}
+              maxLength={200}
+              placeholder="Сколько и какой корм (необязательно)"
+              className="rounded-xl bg-section px-4 py-3 outline-none"
+            />
+          )}
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            maxLength={1000}
+            rows={3}
+            placeholder="Комментарий: «Серенький прихрамывает», «появился новый рыжий»"
+            className="rounded-xl bg-section px-4 py-3 outline-none"
+          />
+          <PhotoPicker onUploaded={setPhotoPath} />
+          <label className="flex flex-col gap-1">
+            <span className="text-sm text-hint">Когда были (если не сейчас)</span>
+            <input
+              type="datetime-local"
+              value={visitedAt}
+              onChange={(e) => setVisitedAt(e.target.value)}
+              className="rounded-xl bg-section px-4 py-3 outline-none"
+            />
+          </label>
+        </Section>
+      )}
+
+      {error && <ErrorText>{error}</ErrorText>}
+    </Screen>
+  );
+}
