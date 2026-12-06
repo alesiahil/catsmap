@@ -35,7 +35,7 @@ export function envProblems() {
         : issue.code === "too_small"
           ? "слишком короткое значение"
           : issue.code === "invalid_format"
-            ? "неверный формат (нужен адрес https://…)"
+            ? `неверный формат (нужен адрес https://…): ${formatHints(process.env[name])}`
             : "неверное значение";
     return { name, reason };
   });
@@ -44,4 +44,14 @@ export function envProblems() {
 /** Вход без Telegram — только в локальной разработке. */
 export function devLoginAllowed() {
   return process.env.NODE_ENV !== "production" && env().DEV_FAKE_TELEGRAM_USER === "1";
+}
+
+/** Подсказки, что не так с адресом, — без самого значения. */
+function formatHints(value: string) {
+  const hints = [`длина ${value.length}`];
+  if (value !== value.trim()) hints.push("пробелы или перенос строки по краям");
+  if (/["'«»“”]/.test(value)) hints.push("кавычки");
+  if (value.includes("=")) hints.push("знак = (скопировано вместе с названием?)");
+  if (!value.trim().startsWith("https://")) hints.push("начинается не с https://");
+  return hints.join(", ");
 }
