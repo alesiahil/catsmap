@@ -2,35 +2,47 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { catPlaceholderColor, catTitle, pointStatusView } from "@/lib/format";
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { catCoatBackground, catTitle, pointStatusView } from "@/lib/format";
 import { compressPhoto } from "@/lib/photo";
 import { telegram } from "@/lib/telegram";
 import type { CatSummary, PointSummary } from "@/lib/types";
 import { useSession } from "./SessionProvider";
 
+// Длина истории при открытии приложения: если она не выросла, «назад» внутри приложения некуда
+const startHistoryLength = typeof window === "undefined" ? 0 : window.history.length;
+
+/**
+ * «Назад» внутри приложения; если экран открыт первым (по ссылке-приглашению, из уведомления) — на карту,
+ * а не закрытие мини-приложения.
+ */
+function useGoBack() {
+  const router = useRouter();
+  // Стабильная ссылка: кнопка Telegram переподписывается только при смене роутера
+  return useCallback(() => (window.history.length > startHistoryLength ? router.back() : router.replace("/")), [router]);
+}
+
 /** Экран с заголовком. На вложенных экранах — кнопка «Назад» Telegram (или своя вне Telegram). */
 export function Screen({ title, back = true, children, footer }: { title: ReactNode; back?: boolean; children: ReactNode; footer?: ReactNode }) {
-  const router = useRouter();
+  const goBack = useGoBack();
   const inTelegram = telegram() !== null;
 
   useEffect(() => {
     const tg = telegram();
     if (!tg || !back) return;
-    const onBack = () => router.back();
     tg.BackButton.show();
-    tg.BackButton.onClick(onBack);
+    tg.BackButton.onClick(goBack);
     return () => {
-      tg.BackButton.offClick(onBack);
+      tg.BackButton.offClick(goBack);
       tg.BackButton.hide();
     };
-  }, [back, router]);
+  }, [back, goBack]);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
       <header className="flex items-center gap-2 px-4 pt-4 pb-2">
         {back && !inTelegram && (
-          <button onClick={() => router.back()} className="-ml-1 px-1 text-2xl text-link" aria-label="Назад">
+          <button onClick={goBack} className="-ml-1 px-1 text-2xl text-link" aria-label="Назад">
             ‹
           </button>
         )}
@@ -105,7 +117,7 @@ export function CatAvatar({ cat, size = 64 }: { cat: Pick<CatSummary, "id" | "na
   return (
     <div
       className="flex shrink-0 items-center justify-center rounded-2xl text-white"
-      style={{ width: size, height: size, background: catPlaceholderColor(cat.id), fontSize: size * 0.45 }}
+      style={{ width: size, height: size, background: catCoatBackground(cat.color), fontSize: size * 0.45 }}
       aria-label={catTitle(cat)}
     >
       🐈

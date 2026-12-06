@@ -121,9 +121,55 @@ export function catTitle(cat: Pick<CatSummary, "name" | "color">) {
 }
 
 /** Стабильный цвет-заглушка для кота без фото. */
-export function catPlaceholderColor(id: string) {
-  const palette = ["#f59e0b", "#64748b", "#a16207", "#0f766e", "#7c3aed", "#be123c", "#334155"];
-  let hash = 0;
-  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-  return palette[Math.abs(hash) % palette.length];
+const COAT = {
+  orange: "#e0802e",
+  black: "#2b2b2e",
+  white: "#f1efe9",
+  gray: "#8b9099",
+  cream: "#e6c597",
+  brown: "#6e4a2f",
+};
+
+// Порядок важен: составные окрасы ищем раньше простых («черепаховая» содержит «чер…»)
+const COAT_PATTERNS: [RegExp, string[]][] = [
+  [/трехцвет|трёхцвет|калико/, [COAT.white, COAT.orange, COAT.black]],
+  [/черепах/, [COAT.black, COAT.orange]],
+  [/рыж/, [COAT.orange]],
+  [/черн|чёрн/, [COAT.black]],
+  [/сер|дымч|голуб|серебр/, [COAT.gray]],
+  [/кремов|персик|бежев|палев/, [COAT.cream]],
+  [/коричн|шоколад|бур/, [COAT.brown]],
+  [/бел/, [COAT.white]],
+];
+
+/**
+ * Фон заглушки кота без фото — по описанию окраса: «серый, белая грудка» → серый с белым,
+ * «рыжий полосатый» → рыжий в полоску. Первый упомянутый цвет занимает бо́льшую часть.
+ */
+export function catCoatBackground(color: string): string {
+  let text = color.toLowerCase();
+  const found: { index: number; colors: string[] }[] = [];
+  for (const [pattern, colors] of COAT_PATTERNS) {
+    const match = text.match(pattern);
+    if (!match || match.index === undefined) continue;
+    found.push({ index: match.index, colors });
+    // Убираем найденное, чтобы «черепаховая» не засчиталась ещё и как «чёрная»
+    text = text.slice(0, match.index) + " ".repeat(match[0].length) + text.slice(match.index + match[0].length);
+  }
+  const colors = [...new Set(found.sort((a, b) => a.index - b.index).flatMap((f) => f.colors))];
+  const stripes = /полос|тигр|табби|мрамор/.test(color.toLowerCase())
+    ? "repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.2) 0 5px, transparent 5px 13px), "
+    : "";
+
+  if (colors.length === 0) return stripes + "#a8a29e";
+  if (colors.length === 1) return stripes + colors[0];
+
+  // Пятна: первый цвет — 60%, остальные делят оставшееся поровну
+  const rest = 40 / (colors.length - 1);
+  const stops = colors.map((c, i) => {
+    const from = i === 0 ? 0 : 60 + rest * (i - 1);
+    const to = i === 0 ? 60 : 60 + rest * i;
+    return `${c} ${from}% ${to}%`;
+  });
+  return `${stripes}linear-gradient(135deg, ${stops.join(", ")})`;
 }
